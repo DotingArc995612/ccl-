@@ -11,6 +11,12 @@ import android.provider.Settings
 import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
+import android.net.Uri
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
+import java.io.FileOutputStream
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +46,11 @@ class MainActivity : AppCompatActivity() {
     private val roleLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             renderState()
+        }
+
+    private val audioPickerLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            uri?.let { analyzeAudio(it) }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,6 +90,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.manualNumberInput.doAfterTextChanged {
             updateManualPredictionButtonState()
+        }
+        binding.analyzeAudioButton.setOnClickListener {
+            audioPickerLauncher.launch("audio/*")
         }
 
         ensureContactsPermission()
@@ -226,6 +240,44 @@ class MainActivity : AppCompatActivity() {
         binding.debugToolsContent.visibility =
             if (binding.debugToolsContent.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         renderState()
+    }
+
+    private fun analyzeAudio(uri: Uri) {
+        val file = copyUriToTempFile(uri) ?: return
+        val requestFile = file.asRequestBody("audio/*".toMediaTypeOrNull())
+        val body = MultipartBody.Part.createFormData("file", file.name, requestFile)
+
+        binding.latestPredictionValue.text = "Analyzing audio features..."
+
+        lifecycleScope.launch {
+            runCatching {
+                NetworkModule.api.predictAudio(body)
+            }.onSuccess { response ->
+                val phoneNumber = metadataStore.getLastScreenedNumber() ?: "Unknown"
+                val summary =
+                    "AUDIO: ${response.label.uppercase()} ${(response.confidence * 100).toInt()}% (${response.model_name})"
+                metadataStore.saveLastResult(phoneNumber, summary)
+                renderState()
+                file.delete()
+            }.onFailure { error ->
+                binding.latestPredictionValue.text = "Audio error: ${error.message ?: "Unknown error"}"
+                file.delete()
+            }
+        }
+    }
+
+    private fun copyUriToTempFile(uri: Uri): File? {
+        return try {
+            val inputStream = contentResolver.openInputStream(uri) ?: return null
+            val tempFile = File(cacheDir, "temp_audio_${System.currentTimeMillis()}.wav")
+            val outputStream = FileOutputStream(tempFile)
+            inputStream.copyTo(outputStream)
+            inputStream.close()
+            outputStream.close()
+            tempFile
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun isCallScreeningRoleHeld(): Boolean {

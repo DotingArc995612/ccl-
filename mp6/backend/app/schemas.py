@@ -1,4 +1,4 @@
-from typing import Any, Dict, Literal
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -37,10 +37,19 @@ class TranscriptPredictResponse(BaseModel):
     metadata_features: Dict[str, float]
 
 
+class AudioPredictResponse(BaseModel):
+    label: Literal["spam", "safe", "error", "unknown"]
+    confidence: float
+    model_name: str
+    features: Dict[str, float]
+
+
 class HealthResponse(BaseModel):
     status: str
     model_loaded: bool
+    audio_model_loaded: bool
     model_name: str
+    audio_model_name: str
     decision_threshold: float
     dataset_source: str
 

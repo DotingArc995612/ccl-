@@ -37,3 +37,10 @@ data class TranscriptPredictResponse(
     val transcript_features: Map<String, Any>,
     val metadata_features: Map<String, Double>,
 )
+
+data class AudioPredictResponse(
+    val label: String,
+    val confidence: Double,
+    val model_name: String,
+    val features: Map<String, Double>
+)

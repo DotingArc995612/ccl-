@@ -17,7 +17,7 @@ phone_number,label,recent_call_count,user_report_count,in_contacts,last_seen_day
 +919754321098,safe,2,0,false,180.0
 +918001122334,safe,1,0,true,60.0
 +917010203040,safe,3,1,false,365.0
-+916543210987,safe,2,0,true,22.false,90.0
-+918888123456,safe,2,0,true0
-+919876500123,safe,1,0,,55.0
++916543210987,safe,2,0,true,90.0
++918888123456,safe,2,0,true,10.0
++919876500123,safe,1,0,true,55.0
 +917654320001,safe,1,0,false,270.0

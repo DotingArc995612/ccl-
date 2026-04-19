@@ -1,6 +1,9 @@
-from fastapi import FastAPI
-
+from fastapi import FastAPI, UploadFile, File, Form
+import shutil
+import os
+import tempfile
 from .model_service import SpamModelService
+from .audio_model_service import AudioModelService
 from .schemas import (
     HealthResponse,
     MetricsResponse,
@@ -8,12 +11,14 @@ from .schemas import (
     PredictResponse,
     TranscriptPredictRequest,
     TranscriptPredictResponse,
+    AudioPredictResponse,
 )
 from .transcript_model_service import TranscriptModelService
 
 
 app = FastAPI(title="Spam Call Detection API", version="1.0.0")
 model_service = SpamModelService()
+audio_model_service = AudioModelService()
 transcript_model_service = TranscriptModelService(model_service)
 
 
@@ -22,7 +27,9 @@ def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
         model_loaded=model_service.is_loaded,
+        audio_model_loaded=audio_model_service.is_loaded,
         model_name=model_service.model_name,
+        audio_model_name=audio_model_service.model_name,
         decision_threshold=model_service.threshold,
         dataset_source=model_service.dataset_source,
     )
@@ -69,3 +76,22 @@ def predict_transcript(payload: TranscriptPredictRequest) -> TranscriptPredictRe
         last_seen_days=payload.last_seen_days,
     )
     return TranscriptPredictResponse(**result)
+
+
+@app.post("/predict_audio", response_model=AudioPredictResponse)
+async def predict_audio(file: UploadFile = File(...)) -> AudioPredictResponse:
+    with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = tmp.name
+
+    try:
+        label, confidence, features = audio_model_service.predict(tmp_path)
+        return AudioPredictResponse(
+            label=label,
+            confidence=confidence,
+            model_name=audio_model_service.model_name,
+            features=features
+        )
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)

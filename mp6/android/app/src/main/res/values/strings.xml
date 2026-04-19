@@ -33,4 +33,7 @@
     <string name="spam_status">Spam</string>
     <string name="safe_status">Safe</string>
     <string name="no_action_saved">No action saved</string>
+    <string name="audio_analysis_title">Acoustic Analysis</string>
+    <string name="audio_analysis_caption">Upload a recorded call snippet to detect spam via audio features.</string>
+    <string name="analyze_audio">Analyze Audio Recording</string>
 </resources>
