@@ -64,18 +64,20 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/enableScreeningButton"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.SpamShield.Button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
+                    app:icon="@drawable/ic_shield"
                     android:text="@string/enable_screening" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/openSettingsButton"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.SpamShield.Button.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    app:icon="@drawable/ic_settings"
                     android:text="@string/open_settings" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -120,10 +122,11 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/openAssistantScreeningButton"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.SpamShield.Button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
+                    app:icon="@drawable/ic_assistant"
                     android:text="@string/open_assistant_screening" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -205,19 +208,21 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/reportSpamButton"
-                        style="@style/Widget.Material3.Button"
+                        style="@style/Widget.SpamShield.Button"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        app:icon="@drawable/ic_report"
                         android:text="@string/report_spam" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/allowNumberButton"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.SpamShield.Button.Text"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
+                        app:icon="@drawable/ic_check"
                         android:text="@string/mark_safe" />
                 </LinearLayout>
             </LinearLayout>
@@ -271,7 +276,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/debugToolsToggleButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.SpamShield.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/show_testing_tools" />
@@ -305,13 +310,30 @@
                             android:text="+919876543210" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/testPredictionButton"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                    <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="@string/test_prediction" />
+                        android:layout_marginTop="12dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/testPredictionButton"
+                            style="@style/Widget.SpamShield.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:icon="@drawable/ic_send"
+                            android:text="@string/test_prediction" />
+
+                        <com.google.android.material.progressindicator.CircularProgressIndicator
+                            android:id="@+id/testPredictionProgress"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center"
+                            android:indeterminate="true"
+                            android:visibility="gone"
+                            app:indicatorColor="?attr/colorPrimary"
+                            app:indicatorSize="28dp"
+                            app:trackThickness="3dp" />
+                    </FrameLayout>
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

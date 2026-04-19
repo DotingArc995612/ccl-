@@ -8,11 +8,15 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.os.SystemClock
+import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.example.spamcalldetector.assistant.AssistantScreeningActivity
 import com.example.spamcalldetector.assistant.AssistantScreeningViewModel
@@ -26,6 +30,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var metadataStore: CallMetadataStore
+    private var isManualPredictionLoading = false
 
     private val contactsPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -43,32 +48,37 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         metadataStore = CallMetadataStore(this)
 
-        binding.enableScreeningButton.setOnClickListener { requestScreeningRole() }
-        binding.openSettingsButton.setOnClickListener {
+        binding.enableScreeningButton.setDebouncedClickListener("enable_screening", haptic = true) {
+            requestScreeningRole()
+        }
+        binding.openSettingsButton.setDebouncedClickListener("open_settings") {
             startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
         }
-        binding.reportSpamButton.setOnClickListener {
+        binding.reportSpamButton.setDebouncedClickListener("report_spam", haptic = true) {
             val number = metadataStore.getLastScreenedNumber()
             if (number != null) {
                 metadataStore.incrementReportCount(number)
                 renderState()
             }
         }
-        binding.allowNumberButton.setOnClickListener {
+        binding.allowNumberButton.setDebouncedClickListener("mark_safe", haptic = true) {
             val number = metadataStore.getLastScreenedNumber()
             if (number != null) {
                 metadataStore.clearReportCount(number)
                 renderState()
             }
         }
-        binding.openAssistantScreeningButton.setOnClickListener {
+        binding.openAssistantScreeningButton.setDebouncedClickListener("open_assistant_screening") {
             openAssistantScreening()
         }
-        binding.testPredictionButton.setOnClickListener {
+        binding.testPredictionButton.setDebouncedClickListener("test_prediction", haptic = true) {
             runManualPrediction()
         }
-        binding.debugToolsToggleButton.setOnClickListener {
+        binding.debugToolsToggleButton.setDebouncedClickListener("toggle_debug_tools") {
             toggleDebugTools()
+        }
+        binding.manualNumberInput.doAfterTextChanged {
+            updateManualPredictionButtonState()
         }
 
         ensureContactsPermission()
@@ -107,7 +117,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderState() {
         val latestResult = metadataStore.getLastResult()
         val lastScreenedNumber = metadataStore.getLastScreenedNumber()
-        val lastNumber = lastScreenedNumber ?: "No call screened yet"
+        val lastNumber = lastScreenedNumber ?: getString(R.string.no_call_screened)
         val reportCount = metadataStore.getReportCount(lastScreenedNumber)
         val assistantReview = lastScreenedNumber?.let { metadataStore.getAssistantReview(it) }
         val protectionEnabled = isCallScreeningRoleHeld()
@@ -116,29 +126,32 @@ class MainActivity : AppCompatActivity() {
         val protectionTint = ColorStateList.valueOf(Color.parseColor(statusColor))
 
         binding.latestNumberValue.text = lastNumber
-        binding.latestPredictionValue.text = latestResult ?: "Waiting for live call screening"
+        if (!isManualPredictionLoading) {
+            binding.latestPredictionValue.text = latestResult ?: getString(R.string.waiting_for_live_screening)
+        }
         binding.assistantReviewValue.text =
             assistantReview?.let {
                 "${it.verdict.uppercase()} ${(it.confidence * 100).toInt()}% - ${
-                    it.actionTaken ?: "No action saved"
+                    it.actionTaken ?: getString(R.string.no_action_saved)
                 }"
-            } ?: "No assistant review yet"
+            } ?: getString(R.string.no_assistant_review)
         binding.reportCountValue.text = reportCount.toString()
-        binding.roleStatusValue.text = if (protectionEnabled) "Protection is Active" else "Protection is Off"
+        binding.roleStatusValue.text =
+            if (protectionEnabled) getString(R.string.protection_on) else getString(R.string.protection_off)
         binding.protectionCaption.text =
             if (protectionEnabled) {
-                "Incoming calls can be screened before you answer."
+                getString(R.string.protection_caption_on)
             } else {
-                "Enable screening to start blocking suspicious calls."
+                getString(R.string.protection_caption_off)
             }
         binding.protectionIcon.backgroundTintList = protectionTint
         binding.protectionIcon.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.enableScreeningButton.visibility = if (protectionEnabled) View.GONE else View.VISIBLE
         binding.recentStatusBadge.text =
             when {
-                latestResult == null -> "No result yet"
-                isSpam -> "Spam"
-                else -> "Safe"
+                latestResult == null -> getString(R.string.no_result_yet)
+                isSpam -> getString(R.string.spam_status)
+                else -> getString(R.string.safe_status)
             }
         binding.recentStatusBadge.backgroundTintList = ColorStateList.valueOf(
             Color.parseColor(
@@ -154,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         binding.debugToolsToggleButton.text =
             if (binding.debugToolsContent.visibility == View.VISIBLE) getString(R.string.hide_testing_tools)
             else getString(R.string.show_testing_tools)
+        updateManualPredictionButtonState()
     }
 
     private fun openAssistantScreening() {
@@ -167,7 +181,7 @@ class MainActivity : AppCompatActivity() {
     private fun runManualPrediction() {
         val phoneNumber = binding.manualNumberInput.text?.toString()?.trim().orEmpty()
         if (phoneNumber.isBlank()) {
-            Toast.makeText(this, "Enter a phone number first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.enter_phone_first), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -176,7 +190,8 @@ class MainActivity : AppCompatActivity() {
         val inContacts = ContactLookup.isInContacts(this, phoneNumber)
         val lastSeenDays = metadataStore.getLastSeenDays(phoneNumber)
 
-        binding.latestPredictionValue.text = "Checking backend..."
+        setManualPredictionLoading(true)
+        binding.latestPredictionValue.text = getString(R.string.checking_backend)
 
         lifecycleScope.launch {
             runCatching {
@@ -195,9 +210,14 @@ class MainActivity : AppCompatActivity() {
                 val summary =
                     "${response.label.uppercase()} ${(response.confidence * 100).toInt()}% (${response.model_name})"
                 metadataStore.saveLastResult(phoneNumber, summary)
+                setManualPredictionLoading(false)
                 renderState()
             }.onFailure { error ->
-                binding.latestPredictionValue.text = "Backend error: ${error.message ?: "Unknown error"}"
+                setManualPredictionLoading(false)
+                binding.latestPredictionValue.text = getString(
+                    R.string.backend_error,
+                    error.message ?: getString(R.string.unknown_error),
+                )
             }
         }
     }
@@ -215,5 +235,44 @@ class MainActivity : AppCompatActivity() {
         val roleManager = getSystemService(Context.ROLE_SERVICE) as RoleManager
         return roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
             roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+    }
+
+    private fun setManualPredictionLoading(isLoading: Boolean) {
+        isManualPredictionLoading = isLoading
+        binding.testPredictionButton.text = if (isLoading) "" else getString(R.string.test_prediction)
+        binding.testPredictionButton.icon =
+            if (isLoading) null else ContextCompat.getDrawable(this, R.drawable.ic_send)
+        binding.testPredictionProgress.visibility = if (isLoading) View.VISIBLE else View.GONE
+        updateManualPredictionButtonState()
+    }
+
+    private fun updateManualPredictionButtonState() {
+        val hasPhoneNumber = !binding.manualNumberInput.text?.toString()?.trim().isNullOrBlank()
+        binding.testPredictionButton.isEnabled = hasPhoneNumber && !isManualPredictionLoading
+    }
+
+    private fun View.setDebouncedClickListener(
+        analyticsName: String,
+        haptic: Boolean = false,
+        debounceMillis: Long = 700L,
+        onClick: (View) -> Unit,
+    ) {
+        var lastClickAt = 0L
+        setOnClickListener { clickedView ->
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastClickAt < debounceMillis) {
+                return@setOnClickListener
+            }
+            lastClickAt = now
+            if (haptic) {
+                clickedView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            }
+            trackButtonClick(analyticsName)
+            onClick(clickedView)
+        }
+    }
+
+    private fun trackButtonClick(name: String) {
+        Log.d("ButtonAnalytics", "button_click=$name")
     }
 }

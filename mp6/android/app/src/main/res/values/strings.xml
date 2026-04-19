@@ -3,7 +3,9 @@
     <string name="service_label">Spam Call Screening</string>
     <string name="enable_screening">Enable Protection</string>
     <string name="open_settings">Open Settings</string>
+    <string name="protection_on">Protection is Active</string>
     <string name="protection_off">Protection is Off</string>
+    <string name="protection_caption_on">Incoming calls can be screened before you answer.</string>
     <string name="protection_caption_off">Enable screening to start blocking suspicious calls.</string>
     <string name="recent_activity_title">Recent Activity</string>
     <string name="manual_number_hint">Enter number to test</string>
@@ -22,4 +24,13 @@
     <string name="no_assistant_review">No assistant review yet</string>
     <string name="empty_state">No data yet</string>
     <string name="no_result_yet">No result yet</string>
+    <string name="no_call_screened">No call screened yet</string>
+    <string name="waiting_for_live_screening">Waiting for live call screening</string>
+    <string name="enter_phone_first">Enter a phone number first</string>
+    <string name="checking_backend">Checking backend...</string>
+    <string name="backend_error">Backend error: %1$s</string>
+    <string name="unknown_error">Unknown error</string>
+    <string name="spam_status">Spam</string>
+    <string name="safe_status">Safe</string>
+    <string name="no_action_saved">No action saved</string>
 </resources>
